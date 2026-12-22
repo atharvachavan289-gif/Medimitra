@@ -3,6 +3,8 @@
 Turn a photo of a prescription or lab report into a **checked, plain-language, multilingual summary**: what to take and when, which medicines clash, and what each lab value means. Available in English, Hindi, Marathi, Gujarati, Bengali, Tamil, Telugu, Kannada, Malayalam and Punjabi.
 
 > Information only. MediMitra is not medical advice and can make mistakes. Always confirm with a doctor or pharmacist.
+>
+**Live demo:** https://medimitra-demo.onrender.com (sample-only; free hosting, so the first load can take about a minute)
 
 ## Screenshots
 
