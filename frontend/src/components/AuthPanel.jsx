@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { api } from "../api";
 
-export default function AuthPanel({ registrationOpen, onSignedIn, onDemo }) {
+export default function AuthPanel({ registrationOpen, demo, onSignedIn, onDemo }) {
   const [mode, setMode] = useState("login");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -21,6 +21,18 @@ export default function AuthPanel({ registrationOpen, onSignedIn, onDemo }) {
     } finally {
       setBusy(false);
     }
+  }
+
+  if (demo) {
+    return (
+      <div className="card stack demo-card">
+        <h2>Live demo</h2>
+        <p>Run the full safety checks on a built-in sample prescription and lab report, then switch the report between 10 languages, listen to it, and download the reminders or a PDF.</p>
+        <p className="muted">This public server is sample-only: sign-up, uploads and AI are switched off, so no personal data is collected or stored. To read your own prescriptions, run MediMitra yourself
+          (<a href="https://github.com/atharvachavan289-gif/Medimitra" target="_blank" rel="noopener noreferrer">source and setup on GitHub</a>).</p>
+        <div className="row"><button className="btn" onClick={onDemo}>Try the sample</button></div>
+      </div>
+    );
   }
 
   return (

@@ -116,7 +116,7 @@ BRANDS: dict[str, list[str]] = {
 
 # Words that are not part of a drug name.
 FORM_WORDS = {
-    "tab", "tabs", "tablet", "tablets", "cap", "caps", "capsule", "capsules", "syp", "syrup",
+    "tab", "tabs", "tablet", "tablets", "cap", "caps", "capsule", "capsules", "syp", "sy", "syr", "syrup", "susp", "suspension",
     "inj", "injection", "drop", "drops", "oint", "ointment", "cream", "gel", "inhaler", "sachet",
     "mg", "mcg", "g", "ml", "iu", "sr", "er", "xl", "cr", "ds", "forte", "plus",
 }

@@ -28,7 +28,7 @@ Health data (medicines, lab values, allergies), account credentials, the AI API 
 
 ## Verification performed
 
-- 186 automated tests, ~96% line coverage.
+- 195 automated tests, ~96% line coverage.
 - Mutation check: 12 security controls were deliberately broken one at a time (ownership checks, CSRF, encryption, token revocation, upload sniffing, JWT audience, lockout, ICS escaping, rate limiter, streaming size limit, password comparison); the suite failed for every one.
 - `bandit -r app`: no issues. `pip-audit`: no known vulnerabilities. `npm audit`: 0 vulnerabilities.
 - Browser end-to-end in Chrome against the real backend, including cookie flags and web-storage inspection.
@@ -46,3 +46,7 @@ Health data (medicines, lab values, allergies), account credentials, the AI API 
 ## Reporting a problem
 
 Open a private security advisory on the repository or contact the maintainer directly. Please do not post details in a public issue.
+
+## Public demo mode
+
+`DEMO_MODE=true` is meant for a public, sample-only copy: registration is closed, `GEMINI_API_KEY` is ignored, upload and account routes cannot be used (there are no accounts), and the secrets are random values created at start-up and never stored. When the server also serves the website it adds a strict Content-Security-Policy (`default-src 'self'`, no inline scripts) and refuses paths outside the website folder.

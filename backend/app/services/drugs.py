@@ -28,8 +28,8 @@ _LEADING_FORMS = {"tab", "tabs", "tablet", "tablets", "cap", "caps", "capsule", 
 def primary_name(written: str) -> str:
     """The name the patient knows: exactly what is printed on the prescription, minus a leading
     "Tab." / "Cap." marker ("Tab. Dolo 650" -> "Dolo 650"). Never the generic name."""
-    words = written.split()
-    while len(words) > 1 and words[0].lower().strip(".,") in _LEADING_FORMS:
+    words = re.sub(r"^\s*([A-Za-z]+)[\-\u2013:](?=\s|[A-Za-z])", r"\1 ", written).split()   # "Tab- Amlodac", "Tab-Cloff"
+    while len(words) > 1 and words[0].lower().strip(".,-:") in _LEADING_FORMS:
         words.pop(0)
     return " ".join(words)
 

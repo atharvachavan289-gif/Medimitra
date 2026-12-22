@@ -4,6 +4,16 @@ Turn a photo of a prescription or lab report into a **checked, plain-language, m
 
 > Information only. MediMitra is not medical advice and can make mistakes. Always confirm with a doctor or pharmacist.
 
+## Screenshots
+
+| | |
+|---|---|
+| ![Landing page of the sample-only demo](docs/screenshots/1-landing.png) | ![Safety alerts tab: critical and high alerts with what to do](docs/screenshots/2-safety-alerts.png) |
+| ![Medicines tab: timetable plus names as printed](docs/screenshots/3-medicines.png) | ![Test results tab with range bars and explanations](docs/screenshots/4-test-results.png) |
+| ![Reminders tab: medicine alarms and recurring test reminders](docs/screenshots/5-reminders.png) | <img src="docs/screenshots/6-phone.png" alt="Phone view with bottom navigation" width="260"> |
+
+Screenshots are of the built-in sample in English; the same report switches between 10 languages.
+
 ## Why this is not "an AI wrapper"
 
 AI does exactly two jobs: **read** a photo/PDF into rows, and **translate** short catalogue sentences. Everything that decides what you are told is ordinary, tested code.
@@ -57,12 +67,24 @@ npm run dev                          # http://localhost:5173
 
 Open http://localhost:5173 and press **Try the sample**. In development, secrets are generated for you into `backend/data/.dev_secrets.json` (git-ignored).
 
+## Live demo (sample-only, free to host)
+
+A public copy can run **sample-only**: `DEMO_MODE=true` switches off sign-up, uploads and the AI key (it ignores `GEMINI_API_KEY`), uses throw-away secrets and serves the website and API from one container. Nothing personal is ever collected, and no quota can be spent.
+
+1. **Once, on your own computer**, translate the sample so it reads well in all 10 languages without any key on the server:
+   `cd backend` then `python scripts\bake_sample_translations.py` (needs your working key in `backend/.env`; try `python check_ai.py` first). Commit the file it writes, `backend/app/data/sample_translations.json`. Have someone who reads these languages review it before calling it verified.
+2. Push the repo to GitHub.
+3. On [render.com](https://render.com): **New, Blueprint**, choose the repo, **Apply**. `render.yaml` and the `Dockerfile` do the rest; no environment values need to be entered.
+4. Open `https://<your-service>.onrender.com/api/health` (should show `{"status":"ok"}`), then the main page and **Try the sample**. Put the link at the top of this README and in the repo's **About, Website** box.
+
+Free web services on Render go to sleep after about 15 minutes without visitors, so the first visit after a quiet period can take about a minute; this is how that plan works, not a fault. To try the container on your own machine: `docker build -t medimitra-demo .` then `docker run -p 8000:8000 medimitra-demo`.
+
 ## Tests
 
 ```powershell
 cd backend
 pip install -r requirements-dev.txt
-pytest --cov=app                     # 186 tests, ~96% coverage
+pytest --cov=app                     # 195 tests, ~96% coverage
 bandit -r app                        # static security scan
 pip-audit -r requirements.txt        # dependency CVEs
 cd ../frontend; npm run lint; npm audit
@@ -97,7 +119,7 @@ Details and residual risks are in [SECURITY.md](SECURITY.md).
 backend/app/        config, security, models, routers (auth, profiles, records)
 backend/app/services/  drugs, labs, schedule, ics, extraction (AI), translate, analysis
 backend/app/data/   drug and lab knowledge (plain Python data)
-backend/tests/      186 tests incl. security, IDOR, JWT forgery, encryption-at-rest, mutation-checked
+backend/tests/      195 tests incl. security, IDOR, JWT forgery, encryption-at-rest, mutation-checked
 frontend/src/       React 19 + Vite; i18n/strings.json holds all 10 languages
 e2e/smoke.py        browser end-to-end check
 ```

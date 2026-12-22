@@ -32,3 +32,9 @@ Written so nobody is surprised. None of these are hidden by the app; most are fl
 - Live calls to Gemini (tests use a stand-in so no key is ever used or needed). `python check_ai.py` is the way to test your own key.
 - Browsers other than Chrome; real mobile devices (a 390 px viewport was checked).
 - Production HTTPS deployment.
+
+## Demo deployment
+
+- The Docker image and the Render setup have not been run from this development environment; follow the README steps and check `/api/health` after deploying.
+- On a free host the demo sleeps when idle and its disk is wiped on restart (nothing needs to persist in demo mode).
+- Until `bake_sample_translations.py` has been run, the public sample shows English explanations in other languages (with a "partly translated" notice). The baked translations are machine-made and need review by native speakers.

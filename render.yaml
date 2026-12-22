@@ -1,0 +1,11 @@
+# Render Blueprint: a free, sample-only public demo of MediMitra.
+# Dashboard -> New -> Blueprint -> pick this repo. No secrets or env values need to be entered.
+services:
+  - type: web
+    name: medimitra-demo
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    healthCheckPath: /api/health
+    autoDeploy: true

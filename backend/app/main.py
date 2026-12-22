@@ -5,11 +5,12 @@ import logging
 import time
 import uuid
 from contextlib import asynccontextmanager
+from pathlib import Path
 
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse
+from fastapi.responses import FileResponse, JSONResponse
 from starlette.responses import Response
 
 from .config import APP_VERSION, Settings, get_settings
@@ -18,7 +19,7 @@ from .deps import client_ip
 from .routers import auth, profiles, records
 from .security import RateLimiter, Vault
 from .services.extraction import Extractor, build_extractor
-from .services.translate import Translator
+from .services.translate import Translator, seed_sample_translations
 
 log = logging.getLogger("medimitra")
 _UNSET = object()
@@ -98,6 +99,9 @@ def create_app(settings: Settings | None = None, extractor: Extractor | None | o
     @asynccontextmanager
     async def lifespan(app: FastAPI):
         init_db()
+        seeded = seed_sample_translations()
+        if seeded:
+            log.info("loaded %d ready-made sample translations", seeded)
         log.info("MediMitra %s started (env=%s, ai=%s)", APP_VERSION, settings.env,
                  "on" if settings.ai_configured else "off")
         yield
@@ -151,8 +155,12 @@ def create_app(settings: Settings | None = None, extractor: Extractor | None | o
                                             "img-src 'self' data: https://fastapi.tiangolo.com; "
                                             "style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; "
                                             "script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; frame-ancestors 'none'")
-        else:
+        elif request.url.path.startswith("/api/"):
             h["Content-Security-Policy"] = "default-src 'none'; frame-ancestors 'none'"
+        else:   # the website itself (only when this server also serves it)
+            h["Content-Security-Policy"] = ("default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; "
+                                            "img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; "
+                                            "object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'")
         if request.url.path.startswith("/api/"):
             h["Cache-Control"] = "no-store"
         if settings.cookie_secure:
@@ -193,7 +201,25 @@ def create_app(settings: Settings | None = None, extractor: Extractor | None | o
 
     for r in (auth.router, profiles.router, records.router):
         app.include_router(r)
+    _serve_website(app, settings)
     return app
+
+
+def _serve_website(app: FastAPI, settings: Settings) -> None:
+    """One server for everything (used for the public demo): API under /api, the built website elsewhere."""
+    root = Path(settings.frontend_dist).resolve() if settings.frontend_dist else None
+    if not root or not (root / "index.html").is_file():
+        return
+
+    @app.api_route("/{path:path}", methods=["GET", "HEAD"], include_in_schema=False)
+    def website(path: str):
+        if path.startswith("api/") or path == "api":
+            return JSONResponse({"detail": "Not found."}, status_code=404)
+        target = (root / path).resolve()
+        if path and target.is_file() and root in target.parents:       # never leave the website folder
+            headers = {"Cache-Control": "public, max-age=31536000, immutable"} if path.startswith("assets/") else {}
+            return FileResponse(target, headers=headers)
+        return FileResponse(root / "index.html", headers={"Cache-Control": "no-cache"})
 
 
 app = create_app()

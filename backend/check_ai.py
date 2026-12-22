@@ -21,18 +21,21 @@ PROMPT = 'Translate "Blood sugar two hours after a meal." into Marathi. Return O
 def probe(ex: GeminiExtractor, model: str, key: str) -> tuple[str, bool, float, str]:
     t = ex._types
     started = time.monotonic()
-    extra = {}
     think = thinking_for(t, model)
-    if think is not None:
-        extra["thinking_config"] = think
-    try:
-        resp = ex._client.models.generate_content(
-            model=model, contents=[PROMPT],
-            config=t.GenerateContentConfig(response_mime_type="application/json", temperature=0.0,
-                                           max_output_tokens=512, http_options=t.HttpOptions(timeout=30_000), **extra))
-        return model, True, time.monotonic() - started, (resp.text or "").strip()[:80]
-    except Exception as exc:  # noqa: BLE001
-        return model, False, time.monotonic() - started, _brief(exc, key)[:150]
+    for use_think in ((True, False) if think is not None else (False,)):
+        extra = {"thinking_config": think} if use_think else {}
+        try:
+            resp = ex._client.models.generate_content(
+                model=model, contents=[PROMPT],
+                config=t.GenerateContentConfig(response_mime_type="application/json", temperature=0.0,
+                                               max_output_tokens=512, http_options=t.HttpOptions(timeout=30_000), **extra))
+            return model, True, time.monotonic() - started, (resp.text or "").strip().replace("\n", " ")[:80]
+        except Exception as exc:  # noqa: BLE001
+            # same rule as the app: a model that refuses the "no thinking" setting is retried without it
+            if use_think and "thinking" in str(exc).lower():
+                continue
+            return model, False, time.monotonic() - started, _brief(exc, key)[:150]
+    return model, False, time.monotonic() - started, "no answer"
 
 
 def main() -> int:

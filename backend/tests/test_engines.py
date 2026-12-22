@@ -364,7 +364,7 @@ def test_test_reminders_cannot_be_injected_and_intervals_are_clamped():
 @pytest.mark.parametrize("written,expected", [
     ("Tab. Dolo 650", "Dolo 650"), ("Cap Omez", "Omez"), ("Syp. Ascoril LS", "Ascoril LS"),
     ("Combiflam", "Combiflam"), ("Tab Plus", "Plus"), ("Tablet", "Tablet"),
-    ("Sy. Bethadoxin SF 12", "Bethadoxin SF 12"), ("Syr Zyrtec", "Zyrtec"), ("Inj. Neurobion", "Neurobion"),
+    ("Sy. Bethadoxin SF 12", "Bethadoxin SF 12"), ("Tab- Amlodac", "Amlodac"), ("Tab-Cloff", "Cloff"), ("Syr Zyrtec", "Zyrtec"), ("Inj. Neurobion", "Neurobion"),
 ])
 def test_primary_name_is_what_was_printed(written, expected):
     assert drugs.primary_name(written) == expected

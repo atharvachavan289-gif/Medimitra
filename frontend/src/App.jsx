@@ -245,7 +245,7 @@ export default function App() {
                 </div>
               </>
             ) : (
-              <AuthPanel registrationOpen={meta.registration_open} onSignedIn={setUser} onDemo={trySample} />
+              <AuthPanel registrationOpen={meta.registration_open} demo={meta.demo_mode} onSignedIn={setUser} onDemo={trySample} />
             )}
           </>
         )}

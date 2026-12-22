@@ -1,5 +1,19 @@
 # Changelog
 
+## 2.3.0 - public sample-only demo and screenshots
+
+- New `DEMO_MODE`: sign-up, uploads and the AI key are switched off, secrets are throw-away, and the same server also serves the built website (with its own Content-Security-Policy). A "Live demo" landing card replaces the sign-in form.
+- `Dockerfile`, `.dockerignore` and `render.yaml` for a free sample-only deployment; README has the steps.
+- `scripts/bake_sample_translations.py` translates the built-in sample once with your key and saves it (`backend/app/data/sample_translations.json`); the server loads it into the translation cache at start-up, so the public sample reads in all languages without a key.
+- README now has screenshots (`docs/screenshots`).
+- 195 tests (7 new). The Docker image itself was not built here (no Docker service available); the same steps were run by hand and the demo server was driven in Chrome.
+
+## 2.2.4 - small fixes after the first real runs
+
+- "Tab- Amlodac" and "Tab-Cloff" (a dash after the form word) now show as "Amlodac" and "Cloff"; "Sy.", "Syr." and "Susp." no longer stop a brand from being recognised.
+- `check_ai.py` retries a model without the thinking setting, as the app does, so models that refuse it are no longer reported as failed.
+- 188 tests.
+
 ## 2.2.3 - newest models were timing out
 
 - A real key showed models up to "gemini-3.8-flash"; the newest ones timed out (504) on a two-sentence request. Now the "no hidden thinking" setting is chosen per model family (and dropped for a model that refuses it), one model from an older generation is always among the candidates, and per-call limits are shorter (45 s reading, 20 s translation).

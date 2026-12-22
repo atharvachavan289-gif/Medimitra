@@ -9,8 +9,10 @@ or cached here.
 from __future__ import annotations
 
 import hashlib
+import json
 import logging
 import time
+from pathlib import Path
 from typing import Iterable
 
 from sqlalchemy.orm import Session
@@ -148,3 +150,36 @@ def localize(analysis: dict, language: str, translator: Translator, db: Session)
                              "meaning": mapping.get(t.get("meaning_en") or "", None) or None,
                              "name_local": mapping.get(t["name"], t["name"]) if t.get("test_id") else t["name"]})
     return out, meta
+
+
+# ---------------------------------------------------------------- ready-made sample translations
+SAMPLE_FILE = Path(__file__).resolve().parent.parent / "data" / "sample_translations.json"
+
+
+def seed_sample_translations(session_factory=None, path: Path = SAMPLE_FILE) -> int:
+    """Load the translations of the built-in sample (made once with `scripts/bake_sample_translations.py`)
+    into the cache, so the sample reads in every language without any AI key. Returns how many were added."""
+    if not path.is_file():
+        return 0
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        log.warning("sample translations file is unreadable; skipped")
+        return 0
+    if session_factory is None:
+        from ..database import SessionLocal as session_factory   # noqa: N813
+    added = 0
+    with session_factory() as db:
+        for language, pairs in data.items():
+            if language not in LANGUAGES or language == "English" or not isinstance(pairs, dict):
+                continue
+            for source, out in pairs.items():
+                if not isinstance(source, str) or not isinstance(out, str):
+                    continue
+                good = _valid(source, out)
+                key = _key(language, source)
+                if good and db.get(TranslationCache, key) is None:
+                    db.add(TranslationCache(key=key, language=language, source_text=source, translated=good))
+                    added += 1
+        db.commit()
+    return added

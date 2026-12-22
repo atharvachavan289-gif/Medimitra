@@ -83,6 +83,7 @@ def meta(settings: Settings = Depends(get_settings_dep)):
         "version": APP_VERSION,
         "ai_configured": settings.ai_configured,
         "registration_open": settings.registration_open,
+        "demo_mode": settings.demo_mode,
         "max_upload_mb": settings.max_upload_bytes // (1024 * 1024),
         "languages": [{"name": n, "speech": s} for n, s in LANGUAGES.items()],
         "tests_supported": len(CATALOG_BY_ID),

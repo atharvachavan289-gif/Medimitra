@@ -17,7 +17,7 @@ from dotenv import load_dotenv
 BASE_DIR = Path(__file__).resolve().parent.parent
 load_dotenv(BASE_DIR / ".env")
 
-APP_VERSION = "2.2.3"
+APP_VERSION = "2.3.0"
 
 # The ten languages the interface and reports support.
 LANGUAGES: dict[str, str] = {
@@ -89,6 +89,8 @@ class Settings:
     session_hours: int = 8
     cookie_secure: bool = False
     registration_open: bool = True
+    demo_mode: bool = False          # public sample-only server: no accounts, no uploads, no AI
+    frontend_dist: str = ""          # folder with the built website; when set, this server also serves it
     scrypt_n: int = 2**15
     max_profiles_per_user: int = 10
     max_records_per_user: int = 500
@@ -130,6 +132,14 @@ def _build() -> Settings:
 
             keys = (Fernet.generate_key().decode(),)
 
+    demo = _bool("DEMO_MODE", False)
+    if demo and env == "production" and (not jwt_secret or not keys):
+        # A demo stores no user data, so throw-away secrets are safe (they change on every restart).
+        from cryptography.fernet import Fernet
+
+        jwt_secret = jwt_secret or secrets.token_urlsafe(48)
+        keys = keys or (Fernet.generate_key().decode(),)
+
     db_default = f"sqlite:///{BASE_DIR / 'data' / 'medimitra.db'}"
     cors = tuple(_list("CORS_ORIGINS", "http://localhost:5173,http://127.0.0.1:5173"))
 
@@ -138,13 +148,15 @@ def _build() -> Settings:
         database_url=os.environ.get("DATABASE_URL", db_default),
         jwt_secret=jwt_secret,
         encryption_keys=keys,
-        gemini_api_key=os.environ.get("GEMINI_API_KEY", "").strip(),
+        gemini_api_key="" if demo else os.environ.get("GEMINI_API_KEY", "").strip(),   # a public demo never spends your AI quota
         gemini_models=tuple(_list("GEMINI_MODELS", "")),
         cors_origins=cors,
         max_upload_bytes=_int("MAX_UPLOAD_MB", 8) * 1024 * 1024,
         session_hours=_int("SESSION_HOURS", 8),
         cookie_secure=_bool("COOKIE_SECURE", env == "production"),
-        registration_open=_bool("REGISTRATION_OPEN", True),
+        registration_open=False if demo else _bool("REGISTRATION_OPEN", True),
+        demo_mode=demo,
+        frontend_dist=os.environ.get("FRONTEND_DIST", "").strip(),
         scrypt_n=_int("SCRYPT_N", 2**15),
     )
     _validate(settings)
