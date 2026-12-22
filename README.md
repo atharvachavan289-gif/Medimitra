@@ -1,96 +1,111 @@
-# 🩺 MediMitra — Multimodal AI Healthcare & Prescription Interpreter
+# MediMitra
 
-**MediMitra** is a full-stack, AI-powered medical assistant designed to interpret handwritten doctor prescriptions and lab reports, detect critical drug-drug interactions, and translate clinical instructions into regional Indian languages (Hindi, Marathi, Malayalam, etc.) while keeping pharmacological terms standard.
+Turn a photo of a prescription or lab report into a **checked, plain-language, multilingual summary**: what to take and when, which medicines clash, and what each lab value means. Available in English, Hindi, Marathi, Gujarati, Bengali, Tamil, Telugu, Kannada, Malayalam and Punjabi.
 
----
+> Information only. MediMitra is not medical advice and can make mistakes. Always confirm with a doctor or pharmacist.
 
-## 🌟 Key Features
+## Why this is not "an AI wrapper"
 
-* **Multimodal Document Processing:** Parses prescription images and multi-page PDFs using Google Gemini Vision AI.
-* **Multilingual Clinical Translation:** Translates dosage instructions and purpose into regional languages while preserving English drug names for pharmacy safety.
-* **Automated Safety Engine:** Evaluates cross-drug interactions and generates severity-based warning alerts for dangerous drug pairs (e.g., Aspirin + Warfarin).
-* **SHA-256 Binary Caching:** Computes binary cryptographic hashes of uploaded files to deliver instant 0ms cached responses from SQLite, reducing redundant LLM API calls and latency.
-* **Deterministic Anti-Hallucination Guardrails:** Utilizes temperature=0.0 configuration and rigid system prompt rules to guarantee exact medication counts and zero hallucinated prescriptions.
+AI does exactly two jobs: **read** a photo/PDF into rows, and **translate** short catalogue sentences. Everything that decides what you are told is ordinary, tested code.
 
----
+| Decision | Done by | Where |
+|---|---|---|
+| Brand name to generic (Dolo, Ecosprin, Warf ...) | lookup table + fuzzy match, flagged when approximate | `backend/app/services/drugs.py` |
+| Drug-drug interactions, duplicate ingredients, allergies, max daily dose | rule engine (19 rules, 67 drugs, 88 Indian brands) | `drugs.py`, `app/data/drugs_data.py` |
+| Dose schedule ("1-0-1", "BD", "q8h", "SOS", "HS") | parser to structured slots | `services/schedule.py` |
+| Lab unit conversion, range classification, urgent flags | 37-test catalogue, sex-specific ranges, qualifiers (`<`, `>`) | `services/labs.py`, `app/data/labs_data.py` |
+| Calendar reminders | RFC 5545 `.ics` generator | `services/ics.py` |
+| Reading the photo; translating catalogue text | Gemini (untrusted output, validated, length-capped) | `services/extraction.py`, `translate.py` |
 
-## 🏗️ Architecture & Tech Stack
+AI-supplied warnings are **discarded**; the app computes its own. Analysis is recomputed every time a record is opened, so improved rules and a newly added allergy apply to old records. Switching language never needs a re-upload.
 
-Frontend (React.js + Tailwind CSS) ---> FastAPI Backend ---> SQLite Cache (SHA-256 Check) & Gemini 1.5 Flash API
+## Features
 
-* **Frontend:** React.js, Tailwind CSS, Vite, Lucide Icons
-* **Backend:** FastAPI (Python), Uvicorn (ASGI Server), Pydantic
-* **Database & ORM:** SQLite, SQLAlchemy
-* **AI & Vision:** Google GenAI SDK (google-genai), Gemini 1.5 Flash
+- Upload photo/PDF, then **check and correct what was read** beside your original; the checks re-run on your corrections
+- Safety alerts with severity, plain-language reason and what to do
+- Medicine timetable (morning / afternoon / evening / night, with food timing) and a localized **medicine alarms file (.ics)** for Google, Apple or Outlook calendars
+- **Follow-up test reminders**: tick a test, choose how often, get a recurring calendar alert a week before and on the day. The *person or their doctor* chooses the interval; the app never decides how often a test is needed
+- **Honest about gaps**: a medicine outside the checked list is called out at the top of the alerts tab ("could NOT be safety-checked"), and any AI-written description is labelled as unverified
+- Lab reports in all 10 languages: status, expected range, what each test measures and what a low/high value can mean; mixed units (mmol/L vs mg/dL, lakhs/cumm) are normalised
+- **Trends**: each test over time with the expected range as a band
+- Family profiles (sex, birth year, allergies)
+- Read-aloud in the chosen language (uses voices installed on your device)
+- Multi-page PDF export; export all your data as JSON; delete your account and everything in it
+- Works with no AI key: sample report, all checks, schedules, reminders. Without a key, explanations and test names appear in English (the report says so); with a key, Gemini translates them on first use and the result is cached, so each sentence is translated once
+- Medicine names are shown exactly as printed on the prescription ("Dolo 650"), with the ingredient on a second line ("Contains: Paracetamol")
 
----
+## Run it (Windows PowerShell, macOS and Linux)
 
-## 🚀 Getting Started
+Requires Python 3.11+ and Node 20+.
 
-### Prerequisites
-* Python 3.10+
-* Node.js 18+
-* Google Gemini API Key
-
----
-
-### 1. Backend Setup
-
-# Navigate to backend directory
+```powershell
+# 1. Backend
 cd backend
-
-# Create and activate virtual environment
 python -m venv venv
-# On Windows:
-venv\Scripts\activate
-# On Linux/macOS:
-source venv/bin/activate
-
-# Install dependencies
+.\venv\Scripts\Activate.ps1          # macOS/Linux: source venv/bin/activate
 pip install -r requirements.txt
+copy .env.example .env               # macOS/Linux: cp .env.example .env
+# put your own key after GEMINI_API_KEY= in backend/.env (needed to read photos and to translate explanations; the sample works without it)
+python check_ai.py                  # optional: tests each candidate model, shows which answer and how fast, and prints the GEMINI_MODELS line to use (never prints the key)
+python main.py                       # API on http://127.0.0.1:8000  (docs at /api/docs in development)
 
-# Set up environment variables (.env file)
-# GEMINI_API_KEY=your_gemini_api_key_here
-
-# Run FastAPI server
-uvicorn main:app --reload --port 8000
-
----
-
-### 2. Frontend Setup
-
-# Navigate to frontend directory
+# 2. Frontend (second terminal)
 cd frontend
+npm ci
+npm run dev                          # http://localhost:5173
+```
 
-# Install dependencies
-npm install
+Open http://localhost:5173 and press **Try the sample**. In development, secrets are generated for you into `backend/data/.dev_secrets.json` (git-ignored).
 
-# Start development server
-npm run dev
+## Tests
 
-Open http://localhost:5173 in your browser to view the application.
+```powershell
+cd backend
+pip install -r requirements-dev.txt
+pytest --cov=app                     # 186 tests, ~96% coverage
+bandit -r app                        # static security scan
+pip-audit -r requirements.txt        # dependency CVEs
+cd ../frontend; npm run lint; npm audit
+```
 
----
+Tests never call Gemini: they use a stand-in reader and a fake key.
 
-## 🎯 API Endpoints
+Browser end-to-end (Playwright + Chrome, no AI key needed; 16 checks):
 
-| Method | Endpoint | Description |
-| :--- | :--- | :--- |
-| POST | /api/upload | Uploads document/image, processes via Gemini or returns cached SQLite response |
-| GET | /api/history | Fetches complete history of cached prescription reports |
-| GET | /health | Server health check endpoint |
+```powershell
+cd backend ; $env:GEMINI_API_KEY="fake-key-for-tests" ; python -m tests.e2e_server     # terminal 1
+cd frontend ; npm run dev                                                              # terminal 2
+pip install playwright ; python e2e/smoke.py                                           # terminal 3
+```
 
----
+## Security at a glance
 
-## 🔒 Security & Limitations
+Details and residual risks are in [SECURITY.md](SECURITY.md).
 
-* **Informational Guidance Only:** MediMitra includes a mandatory disclaimer emphasizing that it serves as an assistive companion tool and is not a replacement for professional medical diagnosis or consultation.
-* **Deterministic Extraction:** Configured with temperature=0.0 to maximize OCR extraction fidelity on handwritten records.
+- scrypt password hashing; JWT in an **HttpOnly, SameSite=Strict** cookie (no tokens in JavaScript-readable storage); logout-everywhere revokes tokens
+- Account lockout, per-IP and per-account rate limits, generic login errors, timing equalised for unknown users
+- Profile data and record contents **encrypted at rest** (Fernet, key rotation supported); uploaded files and file names are never stored
+- CSRF defence (custom header + Origin check), explicit CORS list, strict security headers and CSP, `no-store` on API responses
+- Upload type decided by file signature, not name; request size enforced on actual bytes
+- Other people's record ids return 404; validation errors never echo input; server errors are generic with a request id
+- Production refuses to start with weak or missing secrets, insecure cookies or http origins
+- 0 known vulnerabilities in Python and npm dependencies; bandit clean
 
----
+## Project layout
 
-## 📄 License
+```
+backend/app/        config, security, models, routers (auth, profiles, records)
+backend/app/services/  drugs, labs, schedule, ics, extraction (AI), translate, analysis
+backend/app/data/   drug and lab knowledge (plain Python data)
+backend/tests/      186 tests incl. security, IDOR, JWT forgery, encryption-at-rest, mutation-checked
+frontend/src/       React 19 + Vite; i18n/strings.json holds all 10 languages
+e2e/smoke.py        browser end-to-end check
+```
 
-Distributed under the MIT License.
+## Roadmap (not built)
 
-## Preview : https://medimitra-ashen.vercel.app/
+- Push-style reminders beyond a calendar: WhatsApp (Business Cloud API, approved templates, explicit opt-in, per-message cost), SMS (India DLT registration), or web push. These need a stored phone number and a scheduler, which changes the privacy model, so they will be opt-in and encrypted.
+- Import a larger vetted drug list and interaction source, with pharmacist review of the rules and wording.
+- Native-speaker review of the Indian-language text; Redis-backed rate limiting; email verification and password reset.
+
+See [CHANGELOG.md](CHANGELOG.md) for what changed from the first version and [LIMITATIONS.md](LIMITATIONS.md) for what is deliberately not done.
